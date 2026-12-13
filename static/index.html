@@ -206,9 +206,19 @@ const names = () => [...new Set($('names').value.split('\n').map(s => s.trim()).
 
 ['names','ev','bud','dt','note'].forEach(k => { $(k).value = st[k] || ''; $(k).addEventListener('input', () => { st[k] = $(k).value; save(); if (k === 'names') refresh(); }); });
 
+// Spot the same person written twice: case, spaces, dots, Arabic letter forms and marks are ignored
+const norm = x => x.toLowerCase().normalize('NFKD').replace(/[\u064B-\u0655\u0670\u0640]/g, '')
+  .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\s.\-_'’]/g, '');
+function dupes(){
+  const all = $('names').value.split('\n').map(s => s.trim()).filter(Boolean), g = {};
+  all.forEach(x => (g[norm(x)] = g[norm(x)] || []).push(x));
+  return Object.values(g).filter(v => v.length > 1);
+}
 function refresh(){
   const n = names();
-  $('count').textContent = n.length + (n.length === 1 ? ' person' : ' people') + (n.length && n.length < 3 ? ' · need at least 3' : '');
+  const d = dupes();
+  $('count').innerHTML = esc(n.length + (n.length === 1 ? ' person' : ' people') + (n.length && n.length < 3 ? ' · need at least 3' : ''))
+    + (d.length ? `<br><strong style="color:var(--red)">Listed twice: ${d.map(v => v.map(esc).join(' / ')).join(' · ')}. Keep one of each before drawing.</strong>` : (n.length ? ' · no one listed twice ✓' : ''));
   const opts = n.map(x => `<option>${esc(x)}</option>`).join('');
   $('exA').innerHTML = opts; $('exB').innerHTML = opts;
   if (n.length > 1) $('exB').selectedIndex = 1;
@@ -236,6 +246,7 @@ function draw(list){
 }
 function doDraw(){
   const n = names(); $('err').hidden = true;
+  if (dupes().length){ $('err').textContent = 'Someone is listed twice. Fix the names in red first.'; $('err').hidden = false; return; }
   if (n.length < 3){ $('err').textContent = 'Add at least 3 names to draw.'; $('err').hidden = false; return; }
   const p = draw(n);
   if (!p){ $('err').textContent = "Couldn't find a draw that respects all the 'don't pair' rules. Remove one and try again."; $('err').hidden = false; return; }
