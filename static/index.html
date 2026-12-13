@@ -58,7 +58,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 </header>
 
 <!-- ORGANIZER VIEW -->
-<main id="org">
+<main id="org" hidden>
 <style>
 .steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding-block:28px 12px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
@@ -229,7 +229,8 @@ $('redraw').addEventListener('click', () => { const box = $('redraw'); if (box.d
 
 let peek = false;
 $('peek').addEventListener('click', () => { peek = !peek; renderRes(); });
-const base = () => (BASE || location.href.split('#')[0]);
+const ORG = document.body.hasAttribute('data-org');
+const base = () => (BASE || location.origin + '/');
 const linkFor = (g,r) => base() + '#s-' + enc({g, r, e: st.ev, b: st.bud, d: st.dt, n: st.note});
 
 function renderRes(){
@@ -281,6 +282,14 @@ function route(){
     try { showTag(dec(h.slice(3))); return; } catch(e){}
     $('org').hidden = true; $('rev').hidden = false;
     $('tag').innerHTML = '<div class="hi">This link looks broken</div><p style="color:var(--mut)">Ask the organizer to send it again, or paste your code below.</p>';
+    $('pasteBox').hidden = false;
+  } else if (ORG) {
+    $('org').hidden = false; $('rev').hidden = true;
+  } else {
+    $('org').hidden = true; $('rev').hidden = false;
+    $('heroTitle').textContent = 'Secret Santa';
+    $('heroSub').textContent = 'Your gift tag opens from the private link the organizer sent you.';
+    $('tag').innerHTML = '<div class="hi">Open your private link</div><p style="color:var(--mut)">Use the link the organizer sent you on WhatsApp. If it won\'t open, paste the whole link below.</p>';
     $('pasteBox').hidden = false;
   }
 }
