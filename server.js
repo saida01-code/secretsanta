@@ -39,9 +39,14 @@ const checkPin = (pin, p) => {
   const a = Buffer.from(hashPin(pin, p.salt).hash, 'hex'), b = Buffer.from(p.hash, 'hex');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
-const isAdmin = req => {
-  const got = Buffer.from(String(req.headers['x-admin'] || '')), want = Buffer.from(ADMIN);
-  return ADMIN.length > 0 && got.length === want.length && crypto.timingSafeEqual(got, want);
+// Organizer password: ADMIN_PASSWORD if set, otherwise the one chosen on the first visit to /admin
+const isAdmin = (req, d) => {
+  const given = String(req.headers['x-admin'] || '');
+  if (ADMIN) {
+    const got = Buffer.from(given), want = Buffer.from(ADMIN);
+    return got.length === want.length && crypto.timingSafeEqual(got, want);
+  }
+  return !!(d.admin && given && checkPin(given, d.admin));
 };
 const info = d => ({ event: d.event, budget: d.budget, date: d.date, note: d.note, drawn: !!d.pairs });
 const clean = (s, n) => String(s ?? '').trim().slice(0, n);
@@ -83,6 +88,20 @@ const routes = {
     if (typeof b.wish === 'string') p.wish = clean(b.wish, 400);
     const r = d.pairs && d.people.find(x => x.id === d.pairs[p.id]);
     return [200, { ...info(d), me: { id: p.id, name: p.name, wish: p.wish || '' }, match: r ? { name: r.name, wish: r.wish || '' } : null }];
+  }),
+
+  'GET /api/admin/status': async () => {
+    const d = await read();
+    return [200, { needsPassword: !ADMIN && !d.admin }];
+  },
+
+  // First visit only: the organizer picks the password
+  'POST /api/admin/init': async (b) => tx(d => {
+    if (ADMIN || d.admin) return [409, { error: 'The organizer password is already set.' }];
+    const pw = String(b.password || '');
+    if (pw.length < 8) return [400, { error: 'Use at least 8 characters.' }];
+    d.admin = hashPin(pw);
+    return [200, { ok: true }];
   }),
 
   'GET /api/admin': async (b, req, url) => {
@@ -138,7 +157,8 @@ http.createServer(async (req, res) => {
     if (url.pathname === '/healthz') return send(res, 200, { ok: true });
     const route = routes[`${req.method} ${url.pathname}`];
     if (!route) return send(res, 404, { error: 'Not found' });
-    if (url.pathname.startsWith('/api/admin') && !isAdmin(req)) return send(res, 401, { error: 'Wrong organizer password.' });
+    const open = ['/api/admin/status', '/api/admin/init'].includes(url.pathname);
+    if (url.pathname.startsWith('/api/admin') && !open && !isAdmin(req, await read())) return send(res, 401, { error: 'Wrong organizer password.' });
     let raw = '';
     for await (const chunk of req) { raw += chunk; if (raw.length > 100000) return send(res, 413, { error: 'Too large' }); }
     const body = raw ? JSON.parse(raw) : {};

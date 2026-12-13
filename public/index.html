@@ -142,7 +142,7 @@ textarea.names{min-height:260px;line-height:1.7}
 <section class="wrap" id="loginView" hidden>
   <div class="box" style="width:min(100%,420px);margin:30px auto">
     <h2 style="font-size:30px">Organizer</h2>
-    <p class="hint">Enter the organizer password.</p>
+    <p class="hint" id="loginHint">Enter the organizer password.</p>
     <form id="loginForm"><input id="apw" type="password" autocomplete="current-password" aria-label="Organizer password"><button class="go" style="margin-top:10px;width:100%">Sign in</button></form>
     <p class="err" id="loginErr"></p>
   </div>
@@ -311,7 +311,15 @@ async function loadAdmin(){
   $('pairs').innerHTML = data.pairs ? data.pairs.map(([g,r]) => `<div dir="auto">${esc(g)} → <strong>${esc(r)}</strong></div>`).join('') : '';
   $('ppl').innerHTML = data.people.map(p => `<div><span dir="auto">${esc(p.name)}</span><span class="st ${p.claimed ? 'in' : ''}">${p.locked ? 'Locked' : p.claimed ? 'Joined' + (p.wish ? ' · wish ✓' : '') : 'Not yet'}</span>${p.claimed ? `<button type="button" data-reset="${esc(p.id)}" data-name="${esc(p.name)}">Reset PIN</button>` : ''}</div>`).join('');
 }
-$('loginForm').addEventListener('submit', e => { e.preventDefault(); pw = $('apw').value; try { sessionStorage.setItem('ss-admin', pw); } catch(e){} $('loginErr').textContent = ''; loadAdmin(); });
+let firstTime = false;
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (firstTime){
+    const { status, data } = await api('POST', '/api/admin/init', { password: $('apw').value });
+    if (status !== 200){ $('loginErr').textContent = data.error; return; }
+    firstTime = false;
+  }
+  pw = $('apw').value; try { sessionStorage.setItem('ss-admin', pw); } catch(e){} $('loginErr').textContent = ''; loadAdmin(); });
 ['aEv','aBud','aDt','aNote','aNames','aEx'].forEach(id => $(id).addEventListener('input', () => $('aNames').dataset.touched = 1));
 $('saveBtn').addEventListener('click', async () => {
   const body = { event: $('aEv').value, budget: $('aBud').value, date: $('aDt').value, note: $('aNote').value,
@@ -345,7 +353,14 @@ if (location.pathname.startsWith('/admin')){
   $('admin').hidden = false;
   $('link').textContent = groupLink();
   $('waBtn').href = 'https://wa.me/?text=' + encodeURIComponent(`🎅 Secret Santa time!\nOpen this link, tap your name and pick a 4-digit PIN. After the draw, the same link shows who you're buying for:\n${groupLink()}`);
-  pw ? loadAdmin() : ($('loginView').hidden = false);
+  api('GET', '/api/admin/status').then(({ data }) => {
+    if (data.needsPassword){
+      firstTime = true; pw = '';
+      $('loginHint').textContent = 'First time here: choose the organizer password (at least 8 characters). Only you should know it.';
+      $('apw').autocomplete = 'new-password';
+      $('loginView').hidden = false; $('dash').hidden = true;
+    } else pw ? loadAdmin() : ($('loginView').hidden = false);
+  });
 } else {
   $('leader').hidden = false; autoLogin();
 }

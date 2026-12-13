@@ -7,4 +7,5 @@ Secret Santa for the leaders of فوج صيدا الأول, with one link for th
 
 ## Run on Render
 - Web service: runtime Node, build `npm install`, start `npm start`
-- Environment variables: `DATABASE_URL` (a Render Postgres) and `ADMIN_PASSWORD`
+- `render.yaml` sets up the web service and links it to the `secret-santa-db` Postgres
+- The first visit to `/admin` sets the organizer password (or set `ADMIN_PASSWORD` to fix one)
