@@ -1,0 +1,10 @@
+{
+  "name": "leaders-secret-santa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Secret Santa for the leaders of Saida One Group: one group link, each leader claims their name with a PIN",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "pg": "8.13.1" }
+}

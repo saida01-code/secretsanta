@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leaders Secret Santa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;600;700&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#0c1712);--ink:light-dark(#14231c,#eef3ef);--pine:#0f3d2e;--red:#e0313f;--card:light-dark(#fff,#13241c);--line:light-dark(#dfe5e1,#29402f);--mut:light-dark(#5a6b62,#9fb3a8);--soft:light-dark(#eef4f0,#1c3327)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Cairo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"DM Serif Display",Cairo,Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button,input,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;background:var(--soft);color:var(--ink)}
+button.go{background:var(--red);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,textarea{width:100%;font-size:16px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.hint{color:var(--mut);font-size:14px;margin:4px 0 12px}
+.err{color:var(--red);font-weight:600;min-height:1.4em;margin:10px 0 0}
+.ok{color:#1f8a4c;font-weight:600}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--pine);color:#fff;position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:20px;align-items:center;padding-block:36px}
+.hero h1{font-size:clamp(34px,6vw,54px)}
+.hero p{color:#d7e8de;margin:12px 0 0;max-width:34em}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chips span{background:rgba(255,255,255,.12);border-radius:99px;padding:5px 12px;font-size:14px}
+.hero svg{width:100%;max-width:260px;justify-self:center}
+.snow{position:absolute;inset:0;pointer-events:none}
+.snow i{position:absolute;top:-10px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.45;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(480px)}}
+@media(max-width:680px){.hero .wrap{grid-template-columns:1fr}.hero svg{max-width:150px;order:-1}}
+</style>
+<header class="hero">
+  <div class="snow" id="snow"></div>
+  <div class="wrap">
+    <div>
+      <h1 id="title">Leaders Secret Santa</h1>
+      <p id="sub">Find your name, pick a 4-digit PIN only you know, and see who you're buying a gift for.</p>
+      <div class="chips" id="chips"></div>
+    </div>
+    <svg viewBox="0 0 300 300" aria-hidden="true">
+      <rect x="45" y="120" width="210" height="150" rx="10" fill="#e0313f"/>
+      <rect x="30" y="92" width="240" height="44" rx="10" fill="#f04a57"/>
+      <rect x="135" y="92" width="30" height="178" fill="#f6d365"/>
+      <path d="M150 92c-30-48-78-40-70-14 6 18 46 16 70 14zM150 92c30-48 78-40 70-14-6 18-46 16-70 14z" fill="none" stroke="#f6d365" stroke-width="12" stroke-linejoin="round"/>
+      <circle cx="150" cy="92" r="11" fill="#f6d365"/>
+    </svg>
+  </div>
+</header>
+
+<!-- ===== LEADER VIEW ===== -->
+<main id="leader" hidden>
+<style>
+.pick{padding-block:26px 50px}
+.pick h2{font-size:clamp(28px,4vw,38px)}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:10px;margin-top:14px}
+.names button{background:var(--card);border:1px solid var(--line);min-height:56px;text-align:start;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.names button small{color:var(--mut);font-weight:400;font-size:12px}
+.names button:hover{border-color:var(--red)}
+.sheet{width:min(100%,460px);margin:26px auto}
+.sheet h2{font-size:32px}
+.pinrow{display:flex;gap:10px}
+.pinrow input{font-size:26px;letter-spacing:.4em;text-align:center;max-width:180px}
+.tag{text-align:center}
+.seal{margin:20px auto;width:120px;height:120px;border-radius:50%;background:var(--red);color:#fff;font-family:"DM Serif Display",serif;font-size:22px;transition:transform .4s}
+.seal:hover{transform:rotate(-8deg) scale(1.04)}
+.who{font-family:"DM Serif Display",Cairo,serif;font-size:clamp(40px,9vw,60px);line-height:1.05;color:var(--red);margin:8px 0 14px;animation:pop .6s ease-out}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.wishbox{background:var(--soft);border-radius:14px;padding:14px;text-align:start;margin-top:10px}
+.links{display:flex;justify-content:space-between;gap:10px;margin-top:18px;flex-wrap:wrap}
+.links button{background:none;color:var(--mut);text-decoration:underline;padding:0;min-height:36px;font-weight:400}
+</style>
+<section class="wrap pick" id="listView">
+  <h2>Tap your name</h2>
+  <p class="hint">Names with a lock are already taken. If yours is locked and it wasn't you, tell the organizer.</p>
+  <input id="search" placeholder="Search your name" dir="auto" autocomplete="off">
+  <div class="names" id="names"></div>
+  <p class="hint" id="emptyMsg" hidden>The organizer hasn't added the names yet. Check back soon.</p>
+</section>
+
+<section class="wrap" id="pinView" hidden>
+  <div class="box sheet">
+    <h2 id="pinTitle" dir="auto"></h2>
+    <p class="hint" id="pinHint"></p>
+    <form id="pinForm">
+      <div class="pinrow">
+        <input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="4-digit PIN">
+        <button class="go" type="submit" id="pinBtn">Continue</button>
+      </div>
+    </form>
+    <p class="err" id="pinErr"></p>
+    <div class="links"><button type="button" id="backBtn">Not you? Go back</button></div>
+  </div>
+</section>
+
+<section class="wrap" id="meView" hidden>
+  <div class="box sheet tag" id="tag"></div>
+  <div class="box sheet">
+    <h2 style="font-size:26px">Your wish list</h2>
+    <p class="hint">Give your Secret Santa a hint. Only they will see it.</p>
+    <textarea id="wish" rows="3" dir="auto" maxlength="400" placeholder="e.g. I love books, coffee, anything for camping"></textarea>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+      <button class="go" type="button" id="wishBtn">Save</button><span id="wishMsg" class="ok"></span>
+    </div>
+    <div class="links"><button type="button" id="logout">Sign out on this phone</button></div>
+  </div>
+</section>
+</main>
+
+<!-- ===== ORGANIZER VIEW ===== -->
+<main id="admin" hidden>
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding-block:24px}
+.grid h2{font-size:28px;margin-bottom:4px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+textarea.names{min-height:260px;line-height:1.7}
+.stat{font-family:"DM Serif Display",serif;font-size:48px;line-height:1}
+.ppl{display:grid;gap:6px;margin-top:12px;max-height:420px;overflow:auto}
+.ppl div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;background:var(--soft)}
+.ppl span.st{font-size:13px;color:var(--mut)}
+.ppl span.st.in{color:#1f8a4c;font-weight:600}
+.ppl button{min-height:34px;padding:0 10px;font-size:13px;background:var(--card)}
+.share{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.share code{flex:1 1 220px;background:var(--soft);padding:12px;border-radius:10px;overflow-wrap:anywhere}
+.wa{background:#1f9d55;color:#fff;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:12px;min-height:44px;padding:0 16px;font-weight:600}
+.pairs{display:grid;gap:4px;margin-top:10px;font-size:15px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+@media(max-width:460px){.row2{grid-template-columns:1fr}}
+</style>
+<section class="wrap" id="loginView" hidden>
+  <div class="box" style="width:min(100%,420px);margin:30px auto">
+    <h2 style="font-size:30px">Organizer</h2>
+    <p class="hint">Enter the organizer password.</p>
+    <form id="loginForm"><input id="apw" type="password" autocomplete="current-password" aria-label="Organizer password"><button class="go" style="margin-top:10px;width:100%">Sign in</button></form>
+    <p class="err" id="loginErr"></p>
+  </div>
+</section>
+
+<div class="wrap grid" id="dash" hidden>
+  <section class="box">
+    <h2>1. Setup</h2>
+    <p class="hint">Save after changing anything. Changing names after the draw cancels it.</p>
+    <label for="aEv">Event name</label><input id="aEv" dir="auto">
+    <div class="row2">
+      <div><label for="aBud">Budget</label><input id="aBud" dir="auto" placeholder="e.g. $10"></div>
+      <div><label for="aDt">Exchange day</label><input id="aDt" dir="auto" placeholder="e.g. Dec 23, group hall"></div>
+    </div>
+    <label for="aNote">Note to everyone</label><input id="aNote" dir="auto" placeholder="e.g. Wrap it and keep it secret!">
+    <label for="aNames">Leaders (one per line)</label>
+    <textarea class="names" id="aNames" dir="auto" spellcheck="false"></textarea>
+    <label for="aEx">Don't pair (one pair per line, names separated by a comma)</label>
+    <textarea id="aEx" rows="3" dir="auto" placeholder="Karim, Maya"></textarea>
+    <button class="go" type="button" id="saveBtn" style="margin-top:12px">Save setup</button>
+    <p class="err" id="saveErr"></p>
+  </section>
+
+  <div style="display:grid;gap:18px;align-content:start">
+    <section class="box">
+      <h2>2. Share one link</h2>
+      <p class="hint">Post this in the leaders' WhatsApp group. Everyone uses the same link.</p>
+      <div class="share"><code id="link"></code></div>
+      <div class="share"><button type="button" id="copyBtn">Copy link</button><a class="wa" id="waBtn" target="_blank" rel="noopener">Send to WhatsApp group</a></div>
+    </section>
+    <section class="box">
+      <h2>3. Draw</h2>
+      <div style="display:flex;align-items:baseline;gap:10px"><span class="stat" id="joined">0</span><span id="joinedOf" class="hint"></span></div>
+      <p class="hint" id="drawState"></p>
+      <div class="share">
+        <button class="go" type="button" id="drawBtn">Draw names</button>
+        <button type="button" id="peekBtn">Show pairs (organizer only)</button>
+      </div>
+      <p class="err" id="drawErr"></p>
+      <div class="pairs" id="pairs"></div>
+      <div class="ppl" id="ppl"></div>
+    </section>
+  </div>
+</div>
+</main>
+
+<footer class="wrap" style="padding:20px;color:var(--mut);font-size:13px;text-align:center">Made for the leaders of <span dir="rtl">فوج صيدا الأول</span></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }, set(k,v){ try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
+async function api(method, url, body, admin){
+  const h = { 'content-type': 'application/json' };
+  if (admin) h['x-admin'] = admin;
+  let r;
+  try { r = await fetch(url, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); }
+  catch(e){ return { status: 0, data: { error: 'No connection. Check your internet and try again.' } }; }
+  const data = await r.json().catch(() => ({ error: 'The server is waking up. Try again in a few seconds.' }));
+  return { status: r.status, data };
+}
+$('snow').innerHTML = Array.from({length:24}, () => `<i style="left:${Math.random()*100}%;animation-duration:${6+Math.random()*8}s;animation-delay:-${Math.random()*12}s"></i>`).join('');
+function heroInfo(s){
+  $('title').textContent = s.event || 'Secret Santa';
+  $('chips').innerHTML = [s.budget && 'Budget: ' + s.budget, s.date && 'Exchange: ' + s.date].filter(Boolean).map(t => `<span dir="auto">${esc(t)}</span>`).join('');
+}
+
+/* ---------- leader ---------- */
+let people = [], chosen = null;
+const show = v => ['listView','pinView','meView'].forEach(x => $(x).hidden = x !== v);
+
+async function loadList(){
+  $('names').innerHTML = '<p class="hint">Loading… (the first visit can take up to a minute while the site wakes up)</p>';
+  const { data } = await api('GET', '/api/state');
+  if (data.error){ $('names').innerHTML = `<p class="err">${esc(data.error)}</p>`; return; }
+  heroInfo(data); people = data.people || [];
+  $('emptyMsg').hidden = people.length > 0;
+  renderNames();
+}
+function renderNames(){
+  const q = $('search').value.trim().toLowerCase();
+  $('names').innerHTML = people.filter(p => p.name.toLowerCase().includes(q))
+    .map(p => `<button type="button" data-id="${esc(p.id)}" dir="auto"><span>${esc(p.name)}</span>${p.claimed ? '<small>🔒 taken</small>' : ''}</button>`).join('');
+}
+$('search').addEventListener('input', renderNames);
+$('names').addEventListener('click', e => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  chosen = people.find(p => p.id === b.dataset.id);
+  $('pinTitle').textContent = chosen.claimed ? `Welcome back, ${chosen.name}` : `Hi ${chosen.name}!`;
+  $('pinHint').textContent = chosen.claimed ? 'Enter your 4-digit PIN.' : "Pick a 4-digit PIN only you know. You'll need it to see your match again on another phone.";
+  $('pin').value = ''; $('pinErr').textContent = ''; show('pinView'); $('pin').focus();
+});
+$('backBtn').addEventListener('click', () => { show('listView'); loadList(); });
+$('pinForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pin = $('pin').value.trim();
+  if (!/^\d{4}$/.test(pin)){ $('pinErr').textContent = 'Use exactly 4 digits.'; return; }
+  $('pinBtn').disabled = true;
+  const { status, data } = await api('POST', '/api/me', { id: chosen.id, pin });
+  $('pinBtn').disabled = false;
+  if (status !== 200){ $('pinErr').textContent = data.error || 'Try again.'; return; }
+  ls.set('ss-me', { id: chosen.id, pin }); renderMe(data);
+});
+let me = null;
+function renderMe(d){
+  me = d; heroInfo(d); show('meView');
+  $('wish').value = d.me.wish;
+  if (!d.match){
+    $('tag').innerHTML = `<h2 style="font-size:32px" dir="auto">You're in, ${esc(d.me.name)} ✓</h2>
+      <p class="hint" style="font-size:16px">The names haven't been drawn yet. Come back to this same link after the organizer announces the draw.</p>
+      <button type="button" id="refresh">Check again</button>`;
+    $('refresh').addEventListener('click', autoLogin);
+    return;
+  }
+  $('tag').innerHTML = `<h2 style="font-size:32px" dir="auto">Hi ${esc(d.me.name)}</h2>
+    <p class="hint" style="font-size:16px">Your match is sealed inside.</p>
+    <button class="seal" id="open" type="button">Open</button>
+    <p class="hint" style="font-family:Cairo">افتح البطاقة لتعرف لمين الهدية</p>`;
+  $('open').addEventListener('click', () => {
+    $('tag').innerHTML = `<p class="hint" style="font-size:16px;margin:0" dir="auto">${esc(d.me.name)}, you're buying a gift for</p>
+      <div class="who" dir="auto">${esc(d.match.name)}</div>
+      <div class="wishbox"><strong>Their wish list</strong><p style="margin:4px 0 0" dir="auto">${d.match.wish ? esc(d.match.wish) : '<span class="hint">Nothing yet. Check back later.</span>'}</p></div>
+      ${d.note ? `<p class="hint" dir="auto" style="margin-top:12px">${esc(d.note)}</p>` : ''}
+      <p class="hint" style="font-family:Cairo">لا تخبر أحداً! 🤫</p>`;
+  });
+}
+$('wishBtn').addEventListener('click', async () => {
+  const s = ls.get('ss-me'); if (!s) return;
+  $('wishBtn').disabled = true;
+  const { status, data } = await api('POST', '/api/me', { ...s, wish: $('wish').value });
+  $('wishBtn').disabled = false;
+  $('wishMsg').textContent = status === 200 ? 'Saved' : (data.error || 'Not saved');
+  setTimeout(() => $('wishMsg').textContent = '', 2500);
+});
+$('logout').addEventListener('click', () => { ls.set('ss-me', null); show('listView'); loadList(); });
+async function autoLogin(){
+  const s = ls.get('ss-me');
+  if (!s) return loadList();
+  $('tag').innerHTML = '<p class="hint">Loading… (the first visit can take up to a minute while the site wakes up)</p>'; show('meView');
+  const { status, data } = await api('POST', '/api/me', s);
+  if (status === 200) renderMe(data); else { ls.set('ss-me', null); show('listView'); loadList(); }
+}
+
+/* ---------- organizer ---------- */
+let pw = '', peek = false;
+try { pw = sessionStorage.getItem('ss-admin') || ''; } catch(e){}
+const groupLink = () => location.origin + '/';
+async function loadAdmin(){
+  const { status, data } = await api('GET', '/api/admin' + (peek ? '?peek=1' : ''), null, pw);
+  if (status === 401 || status === 0 && !pw){ $('loginView').hidden = false; $('dash').hidden = true; if (pw) $('loginErr').textContent = data.error; return; }
+  if (status !== 200){ $('loginErr').textContent = data.error; $('loginView').hidden = false; return; }
+  $('loginView').hidden = true; $('dash').hidden = false; heroInfo(data);
+  $('sub').textContent = 'Organizer page. Leaders use the main link, not this one.';
+  if (!$('aNames').dataset.touched){
+    $('aEv').value = data.event; $('aBud').value = data.budget; $('aDt').value = data.date; $('aNote').value = data.note;
+    $('aNames').value = data.people.map(p => p.name).join('\n');
+    $('aEx').value = data.ex.map(x => x.join(', ')).join('\n');
+  }
+  const n = data.people.length, j = data.people.filter(p => p.claimed).length;
+  $('joined').textContent = j; $('joinedOf').textContent = `of ${n} leaders have opened the link and set a PIN`;
+  $('drawState').textContent = data.drawn ? 'Names are drawn. Leaders can open their tags now. Anyone who joins later sees theirs right away.' : 'Not drawn yet. You can draw before everyone joins: latecomers see their match as soon as they set a PIN.';
+  $('drawBtn').textContent = data.drawn ? 'Draw again' : 'Draw names';
+  $('peekBtn').hidden = !data.drawn;
+  $('peekBtn').textContent = peek ? 'Hide pairs' : 'Show pairs (organizer only)';
+  $('pairs').innerHTML = data.pairs ? data.pairs.map(([g,r]) => `<div dir="auto">${esc(g)} → <strong>${esc(r)}</strong></div>`).join('') : '';
+  $('ppl').innerHTML = data.people.map(p => `<div><span dir="auto">${esc(p.name)}</span><span class="st ${p.claimed ? 'in' : ''}">${p.locked ? 'Locked' : p.claimed ? 'Joined' + (p.wish ? ' · wish ✓' : '') : 'Not yet'}</span>${p.claimed ? `<button type="button" data-reset="${esc(p.id)}" data-name="${esc(p.name)}">Reset PIN</button>` : ''}</div>`).join('');
+}
+$('loginForm').addEventListener('submit', e => { e.preventDefault(); pw = $('apw').value; try { sessionStorage.setItem('ss-admin', pw); } catch(e){} $('loginErr').textContent = ''; loadAdmin(); });
+['aEv','aBud','aDt','aNote','aNames','aEx'].forEach(id => $(id).addEventListener('input', () => $('aNames').dataset.touched = 1));
+$('saveBtn').addEventListener('click', async () => {
+  const body = { event: $('aEv').value, budget: $('aBud').value, date: $('aDt').value, note: $('aNote').value,
+    names: $('aNames').value.split('\n').map(s => s.trim()).filter(Boolean),
+    ex: $('aEx').value.split('\n').map(l => l.split(/[,،]/).map(s => s.trim())).filter(x => x.length === 2 && x[0] && x[1]) };
+  $('saveBtn').disabled = true;
+  const { status, data } = await api('POST', '/api/admin/setup', body, pw);
+  $('saveBtn').disabled = false;
+  $('saveErr').textContent = status === 200 ? (data.note || '') : data.error;
+  if (status === 200){ delete $('aNames').dataset.touched; $('saveBtn').textContent = 'Saved ✓'; setTimeout(() => $('saveBtn').textContent = 'Save setup', 2000); loadAdmin(); }
+});
+let sure = false;
+$('drawBtn').addEventListener('click', async () => {
+  if ($('aNames').dataset.touched){ $('drawErr').textContent = 'Save your setup changes first.'; return; }
+  if ($('drawBtn').textContent === 'Draw again' && !sure){ sure = true; $('drawBtn').textContent = 'Everyone gets a new match. Tap again'; return; }
+  sure = false; $('drawErr').textContent = '';
+  const { status, data } = await api('POST', '/api/admin/draw', {}, pw);
+  if (status !== 200) $('drawErr').textContent = data.error;
+  loadAdmin();
+});
+$('peekBtn').addEventListener('click', () => { peek = !peek; loadAdmin(); });
+$('ppl').addEventListener('click', async e => {
+  const b = e.target.closest('[data-reset]'); if (!b) return;
+  if (!b.dataset.sure){ b.dataset.sure = 1; b.textContent = 'Tap to confirm'; return; }
+  await api('POST', '/api/admin/reset', { id: b.dataset.reset }, pw); loadAdmin();
+});
+$('copyBtn').addEventListener('click', async () => { try { await navigator.clipboard.writeText(groupLink()); $('copyBtn').textContent = 'Copied ✓'; } catch(e){ $('copyBtn').textContent = 'Copy blocked'; } });
+
+/* ---------- start ---------- */
+if (location.pathname.startsWith('/admin')){
+  $('admin').hidden = false;
+  $('link').textContent = groupLink();
+  $('waBtn').href = 'https://wa.me/?text=' + encodeURIComponent(`🎅 Secret Santa time!\nOpen this link, tap your name and pick a 4-digit PIN. After the draw, the same link shows who you're buying for:\n${groupLink()}`);
+  pw ? loadAdmin() : ($('loginView').hidden = false);
+} else {
+  $('leader').hidden = false; autoLogin();
+}
+}
+</script>
+</body>
+</html>
