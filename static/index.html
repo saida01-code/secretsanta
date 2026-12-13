@@ -173,6 +173,24 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const KEY = "saida-one-santa";
 const enc = o => { const b = new TextEncoder().encode(JSON.stringify(o)); return Array.from(b, (x,i) => (x ^ KEY.charCodeAt(i % KEY.length)).toString(16).padStart(2,'0')).join(''); };
 const dec = h => { const b = new Uint8Array(h.match(/../g).map((x,i) => parseInt(x,16) ^ KEY.charCodeAt(i % KEY.length))); return JSON.parse(new TextDecoder().decode(b)); };
+const PUB = {"kty":"EC","x":"V2iZK444BFk8OD7sPgQ1FunLpssbwPb6_HIkH9edwoE","y":"XvPTMmonr0X-Xi-TcbHOkTNHpnbpD3XnNkW0nPGoSsU","crv":"P-256"};
+const PRIV = null;
+const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2,'0')).join('');
+const unhex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x,16)));
+const ALG = { name: 'ECDSA', hash: 'SHA-256' }, CURVE = { name: 'ECDSA', namedCurve: 'P-256' };
+let pubKey, privKey;
+const keysReady = (async () => {
+  pubKey = await crypto.subtle.importKey('jwk', PUB, CURVE, false, ['verify']);
+  if (PRIV) privKey = await crypto.subtle.importKey('jwk', PRIV, CURVE, false, ['sign']);
+})();
+// A link is "#s-<scrambled pair>-<organizer's signature>"; anything unsigned or edited is rejected
+async function openCode(code){
+  const [h, sig] = code.split('-');
+  if (!h || !sig || !/^[0-9a-f]+$/.test(h + sig) || h.length % 2 || sig.length % 2) throw new Error('bad link');
+  await keysReady;
+  if (!(await crypto.subtle.verify(ALG, pubKey, unhex(sig), new TextEncoder().encode(h)))) throw new Error('bad signature');
+  return dec(h);
+}
 const store = { get(){ try { return JSON.parse(localStorage.getItem('ss-leaders') || 'null'); } catch(e){ return null; } }, set(v){ try { localStorage.setItem('ss-leaders', JSON.stringify(v)); } catch(e){} } };
 
 /* snow */
@@ -231,14 +249,21 @@ let peek = false;
 $('peek').addEventListener('click', () => { peek = !peek; renderRes(); });
 const ORG = document.body.hasAttribute('data-org');
 const base = () => (BASE || location.origin + '/');
-const linkFor = (g,r) => base() + '#s-' + enc({g, r, e: st.ev, b: st.bud, d: st.dt, n: st.note});
+const linkFor = async (g,r) => {
+  await keysReady;
+  const h = enc({g, r, e: st.ev, b: st.bud, d: st.dt, n: st.note});
+  return base() + '#s-' + h + '-' + hex(await crypto.subtle.sign(ALG, privKey, new TextEncoder().encode(h)));
+};
+let urls = [];
 
-function renderRes(){
+async function renderRes(){
+  if (!PRIV) return;
   if (!st.pairs){ $('res').hidden = true; return; }
   $('res').hidden = false;
   $('peek').textContent = peek ? 'Hide pairs' : 'Show all pairs (organizer only)';
+  urls = await Promise.all(st.pairs.map(([g,r]) => linkFor(g,r)));
   $('list').innerHTML = st.pairs.map(([g,r],i) => {
-    const url = linkFor(g,r);
+    const url = urls[i];
     const msg = `🎅 ${st.ev}\nHi ${g}! Your Secret Santa match is waiting. Open your private gift tag (don't share it!):\n${url}`;
     return `<div class="p ${st.sent[g] ? 'sent' : ''}">
       <b dir="auto">${esc(g)}</b>
@@ -254,7 +279,7 @@ $('list').addEventListener('click', async e => {
   if (a){ st.sent[a.dataset.g] = 1; save(); setTimeout(renderRes, 300); }
   if (c){
     const [g,r] = st.pairs[+c.dataset.copy];
-    try { await navigator.clipboard.writeText(linkFor(g,r)); c.textContent = 'Copied'; st.sent[g] = 1; save(); setTimeout(renderRes, 900); }
+    try { await navigator.clipboard.writeText(urls[+c.dataset.copy]); c.textContent = 'Copied'; st.sent[g] = 1; save(); setTimeout(renderRes, 900); }
     catch(err){ c.textContent = 'Copy blocked'; }
   }
 });
@@ -276,12 +301,12 @@ function showTag(d){
       <p class="ar">لا تخبر أحداً! 🤫</p>`;
   });
 }
-function route(){
+async function route(){
   const h = location.hash;
   if (h.startsWith('#s-')){
-    try { showTag(dec(h.slice(3))); return; } catch(e){}
+    try { showTag(await openCode(h.slice(3))); return; } catch(e){}
     $('org').hidden = true; $('rev').hidden = false;
-    $('tag').innerHTML = '<div class="hi">This link looks broken</div><p style="color:var(--mut)">Ask the organizer to send it again, or paste your code below.</p>';
+    $('tag').innerHTML = '<div class="hi">This link isn\'t valid</div><p style="color:var(--mut)">Only links sent by the organizer open a gift tag. If yours came from the organizer, part of it may have been cut off: paste the whole link below, or ask for it again.</p>';
     $('pasteBox').hidden = false;
   } else if (ORG) {
     $('org').hidden = false; $('rev').hidden = true;
@@ -293,7 +318,7 @@ function route(){
     $('pasteBox').hidden = false;
   }
 }
-$('codeGo').addEventListener('click', () => { const v = $('code').value.trim().replace(/^.*#s-/, ''); try { showTag(dec(v)); $('pasteBox').hidden = true; } catch(e){ $('code').value = ''; $('code').placeholder = "That code didn't work"; } });
+$('codeGo').addEventListener('click', async () => { const v = $('code').value.trim().replace(/^.*#s-/, ''); try { showTag(await openCode(v)); $('pasteBox').hidden = true; } catch(e){ $('code').value = ''; $('code').placeholder = "That code didn't work"; } });
 window.addEventListener('hashchange', route);
 
 refresh(); renderRes(); route();
